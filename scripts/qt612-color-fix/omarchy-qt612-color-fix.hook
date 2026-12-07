@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = omarchy
+
+[Action]
+Description = Re-applying Omarchy Qt 6.12 Color fix...
+When = PostTransaction
+Exec = /usr/local/bin/omarchy-qt612-color-fix

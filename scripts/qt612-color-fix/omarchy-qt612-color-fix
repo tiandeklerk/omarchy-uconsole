@@ -1,0 +1,23 @@
+#!/bin/bash
+# Re-applies the Qt 6.12 "Color" shadowing fix to the Omarchy shell.
+# Qt 6.12 QtQuick ships a built-in `Color` that hides Omarchy's qs.Commons Color
+# singleton, so the bar/menus render black. Rename it to ThemeColor.
+# Idempotent; skips if upstream already changed the singleton.
+SHELL_DIR="${1:-/usr/share/omarchy/shell}"
+QMLDIR="$SHELL_DIR/Commons/qmldir"
+
+[ -f "$QMLDIR" ] || { echo "qt612-color-fix: no $QMLDIR, skipping"; exit 0; }
+if ! grep -qx 'singleton Color 1.0 Color.qml' "$QMLDIR"; then
+  echo "qt612-color-fix: Color singleton not present (already fixed or changed upstream), skipping"
+  exit 0
+fi
+# Upstream may have fixed it with qualified imports (e.g. C.Color.x); don't break that.
+if grep -rqE '[A-Za-z0-9_]\.Color\.[a-z]' --include=*.qml "$SHELL_DIR"; then
+  echo "qt612-color-fix: qualified Color usage found, upstream likely fixed it, skipping"
+  exit 0
+fi
+
+sed -i 's/^singleton Color 1.0 Color.qml$/singleton ThemeColor 1.0 Color.qml/' "$QMLDIR"
+grep -rlE '(^|[^A-Za-z0-9_."/])Color\.[a-z]' --include=*.qml "$SHELL_DIR" \
+  | xargs -r sed -i -E 's/(^|[^A-Za-z0-9_."\/])Color\.([a-z])/\1ThemeColor.\2/g'
+echo "qt612-color-fix: applied ThemeColor rename to $SHELL_DIR (run 'omarchy restart shell' if the bar is black)"
